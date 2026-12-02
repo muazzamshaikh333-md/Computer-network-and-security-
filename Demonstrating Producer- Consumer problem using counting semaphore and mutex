@@ -1,0 +1,67 @@
+#include <iostream>
+#include <thread>
+#include <mutex>
+#include <semaphore.h>
+#include <unistd.h>
+using namespace std;
+
+#define SIZE 5
+
+int buffer[SIZE];
+int in = 0, out = 0;
+
+sem_t empty, full;
+mutex mtx;
+
+void producer()
+{
+    for (int i = 1; i <= 5; i++)
+    {
+        sem_wait(&empty);
+        mtx.lock();
+
+        buffer[in] = i;
+        cout << "Producer produced: " << i << endl;
+        in = (in + 1) % SIZE;
+
+        mtx.unlock();
+        sem_post(&full);
+
+        sleep(1);
+    }
+}
+
+void consumer()
+{
+    for (int i = 1; i <= 5; i++)
+    {
+        sem_wait(&full);
+        mtx.lock();
+
+        int item = buffer[out];
+        cout << "Consumer consumed: " << item << endl;
+        out = (out + 1) % SIZE;
+
+        mtx.unlock();
+        sem_post(&empty);
+
+        sleep(1);
+    }
+}
+
+int main()
+{
+    sem_init(&empty, 0, SIZE);
+    sem_init(&full, 0, 0);
+
+    thread p(producer);
+    thread c(consumer);
+
+    p.join();
+    c.join();
+
+    sem_destroy(&empty);
+    sem_destroy(&full);
+
+    return 0;
+}
