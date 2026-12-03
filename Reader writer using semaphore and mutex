@@ -1,0 +1,64 @@
+
+#include <iostream>
+#include <thread>
+#include <mutex>
+#include <semaphore.h>
+#include <unistd.h>
+using namespace std;
+
+int readCount = 0;
+int data = 10;
+
+mutex mtx;
+sem_t wrt;
+
+void reader()
+{
+    mtx.lock();
+    readCount++;
+
+    if (readCount == 1)
+        sem_wait(&wrt);
+
+    mtx.unlock();
+
+    cout << "Reader is reading: " << data << endl;
+    sleep(1);
+
+    mtx.lock();
+    readCount--;
+
+    if (readCount == 0)
+        sem_post(&wrt);
+
+    mtx.unlock();
+}
+
+void writer()
+{
+    sem_wait(&wrt);
+
+    data++;
+    cout << "Writer is writing: " << data << endl;
+
+    sleep(1);
+
+    sem_post(&wrt);
+}
+
+int main()
+{
+    sem_init(&wrt, 0, 1);
+
+    thread r1(reader);
+    thread r2(reader);
+    thread w1(writer);
+
+    r1.join();
+    r2.join();
+    w1.join();
+
+    sem_destroy(&wrt);
+
+    return 0;
+}
